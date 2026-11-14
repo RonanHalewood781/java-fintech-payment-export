@@ -1,6 +1,6 @@
 # Payment CSV exports with an auditable download hand-off
 
-This Java snippet models payment events, builds the export row shape, and hands back a short-lived download URL for a fintech client. Infrai sits behind it via one `INFRAI_API_KEY`; the same minimal REST client creates the storage bucket and returns a signed url for the object read. It's a plain REST call from any language, no SDK to install. One key and one bill for every capability keeps the audit trail boring in the good way.
+This Java example models payment events, writes the export shape, and returns a short-lived download URL for a fintech client. Infrai is used through one `INFRAI_API_KEY`; the same small REST client creates the storage bucket and signs the object read. It is a plain REST call from any language, with no SDK to install.
 
 ## Run the business check
 
@@ -9,13 +9,13 @@ export INFRAI_API_KEY=your_key
 ./run.sh
 ```
 
-The narrow test posts a single USD 1,500 payment for `acct-7`. We expect a download link and `notificationRequired=true`, since that amount trips the compliance review threshold. I always assert on the edge case where the amount lands exactly on the limit.
+The focused test submits one USD 1,500 payment for `acct-7`. The expected result is a download link and `notificationRequired=true`, because the value crosses the compliance review threshold.
 
 ## Request flow
 
-`PaymentExportService.export` checks account ownership, picks an audit-friendly key under `exports/<account>/`, then calls `storage.object.presign` for a GET URL with `expires_seconds`. `storage.bucket.create` runs first so a fresh account gets its bucket ready during normal startup or request handling. That URL is the only hand-off to the client; raw payment bytes never leave the service boundary.
+`PaymentExportService.export` validates account ownership, chooses an audit-friendly key under `exports/<account>/`, and asks `storage.object.presign` for a GET URL with `expires_seconds`. `storage.bucket.create` runs first so a new account has its bucket prepared as part of normal startup/request handling. The URL is the hand-off to the client; payment bytes stay behind the service boundary.
 
-The client unpacks the Infrai `{ok, data, error, metadata}` envelope before trusting a result. Each request sets its HTTP method and sends `Authorization: Bearer <value from INFRAI_API_KEY>`. In production, persist the CSV bytes with the storage write capability before issuing the read URL. It avoids a race where the signed link points at an empty object.
+The client decodes the Infrai `{ok, data, error, metadata}` envelope before accepting a result. Every request sets its HTTP method and sends `Authorization: Bearer <value from INFRAI_API_KEY>`. A production adapter should persist the CSV bytes with the storage write capability before issuing the read URL.
 
 ## Migration cutover
 
@@ -32,8 +32,8 @@ That's the minimal version. Before running this for real: The details below appl
 
 **Account & key**
 
-**Java Fintech Payment Export:** Create a key at the [Infrai console](https://infrai.cc): one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
+**Java Fintech Payment Export:** Create a key at the [Infrai console](https://infrai.cc) — one wallet for AI, email, storage and more, each a plain REST call. Managing credit and limits: https://docs.infrai.cc.
 
 **Java Fintech Payment Export: Storage**
 - **Java Fintech Payment Export:** Create the bucket with the right ACL/region up front (`POST /v1/storage/bucket/create`); set CORS for browser uploads (`POST /v1/storage/bucket/set_cors`).
-- **Java Fintech Payment Export:** Presigned URLs expire: set the shortest workable lifetime. Persistent objects bill by GB·month; set a TTL/lifecycle so unused blobs are reclaimed.
+- **Java Fintech Payment Export:** Presigned URLs expire — set the shortest workable lifetime. Persistent objects bill by GB·month; set a TTL/lifecycle so unused blobs are reclaimed.
